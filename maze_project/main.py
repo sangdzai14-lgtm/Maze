@@ -1,92 +1,72 @@
-"""Entry point for the maze solver application.
-
-This file initializes the application configuration, loads the maze,
-and starts the visualizer. The solver is invoked from here when the
-MVC-style project components are integrated.
+"""
+Điểm bắt đầu của ứng dụng giải mê cung sử dụng API.
+File này xử lý việc nhập liệu, gọi API để lấy mê cung và bắt đầu quá trình mô phỏng.
 """
 
-import argparse
-from config import MAZE_FILE_PATH
-from maze import Maze, create_maze
-from solver import Solver
-from visualizer import run_visualizer
-
-
-def parse_arguments() -> tuple[int, int] | None:
-    """Parse command-line arguments for maze size.
-
-    This avoids requiring interactive input when the terminal is read-only.
-    If dimensions are not provided, the application falls back to loading
-    the maze from the asset file.
-    """
-    parser = argparse.ArgumentParser(description="Run the maze solver.")
-    parser.add_argument(
-        "rows",
-        type=int,
-        nargs="?",
-        help="Number of maze rows (minimum 3).",
-    )
-    parser.add_argument(
-        "cols",
-        type=int,
-        nargs="?",
-        help="Number of maze columns (minimum 3).",
-    )
-    args = parser.parse_args()
-
-    if args.rows is None or args.cols is None:
-        return None
-
-    if args.rows < 3 or args.cols < 3:
-        raise ValueError("Maze dimensions must be at least 3x3.")
-
-    return args.rows, args.cols
-
-
-def get_reachable_endpoint(rows: int, cols: int) -> tuple[int, int]:
-    """Return a reachable end coordinate for maze generation.
-
-    The maze carving algorithm produces walkable cells at odd indices.
-    For even dimensions, the default `rows - 2` or `cols - 2` may be even
-    and therefore not reachable. This helper adjusts the end position to
-    the nearest odd coordinate.
-    """
-    end_row = rows - 2
-    end_col = cols - 2
-
-    if end_row % 2 == 0:
-        end_row -= 1
-    if end_col % 2 == 0:
-        end_col -= 1
-
-    return end_row, end_col
-
+import sys # Thư viện hệ thống để quản lý tham số và thoát chương trình
+from maze import Maze # Nạp lớp Maze để quản lý dữ liệu mê cung
+from api_client import fetch_maze_from_api # Nạp hàm gọi API để lấy dữ liệu từ máy chủ
+from visualizer import run_visualizer # Nạp trình vẽ đồ họa Pygame
+from solver import Solver # Nạp lớp chứa các thuật toán giải mê cung (BFS/DFS)
+import pygame 
+# Mã API Key cá nhân của bạn để kết nối với dịch vụ APIVerve
+API_KEY = "apv_c1493181-d3f7-4c63-a84c-ff8cb326a1f7"
 
 def main() -> None:
-    """Run the maze solver application lifecycle."""
-    maze = Maze()
-    size = parse_arguments()
+    """Chạy quy trình chính của ứng dụng thông qua Terminal."""
+    print("=== HỆ THỐNG TẠO MÊ CUNG QUA API ===")
 
-    if size is not None:
-        rows, cols = size
-        maze.grid = create_maze(rows, cols)
-        maze.start = (1, 1)
-        maze.end = get_reachable_endpoint(rows, cols)
-    else:
-        maze.load_from_file(MAZE_FILE_PATH)
+    try:
+        # Nhập kích thước từ Terminal (để tránh lỗi treo cửa sổ đồ họa)
+        width_str = input("Nhập chiều rộng (ví dụ 31): ").strip()
+        height_str = input("Nhập chiều cao (ví dụ 31): ").strip()
 
-    if maze.start is None or maze.end is None:
-        print("Start or end position could not be determined.")
-        return
+        # Nếu không nhập gì, mặc định là 21x21
+        if not width_str or not height_str:
+            print("Dữ liệu trống. Sử dụng mặc định 21x21.")
+            width, height = 21, 21
+        else:
+            width, height = int(width_str), int(height_str)
 
-    solver = Solver(maze)
-    path, visited_nodes = solver.bfs(maze.grid, maze.start, maze.end)
+        # Lựa chọn thuật toán tìm đường
+        algo = input("Chọn thuật toán (BFS hoặc DFS) [Mặc định: BFS]: ").strip().upper()
+        if algo not in ["BFS", "DFS"]:
+            algo = "BFS"
 
-    if not path:
-        print("No path was found in the generated maze.")
+        print(f"\nĐang tải mê cung {width}x{height} từ API...")
 
-    run_visualizer(maze.grid, visited_nodes, path, maze.start, maze.end)
+        # Gọi hàm fetch_maze_from_api để lấy dữ liệu từ máy chủ
+        api_data = fetch_maze_from_api(width, height, API_KEY)
 
+        # Khởi tạo đối tượng mê cung và nạp dữ liệu lưới (grid)
+        maze = Maze()
+        maze.grid = api_data["grid"] # 1 là tường, 0 là đường đi
+
+        # Thiết lập điểm bắt đầu (Start) và điểm kết thúc (End) từ dữ liệu API
+        start_raw = api_data["start"]
+        end_raw = api_data["end"]
+        # Lưu ý: API trả về {x, y} tương ứng với {cột, hàng}
+        maze.start = (start_raw["y"], start_raw["x"])
+        maze.end = (end_raw["y"], end_raw["x"])
+
+        print(f"Đã lấy xong mê cung. Đang chạy mô phỏng thuật toán {algo}...")
+
+        # Sử dụng lớp Solver để tìm đường giải
+        solver = Solver(maze)
+        if algo == "DFS":
+            # Chạy Tìm kiếm theo chiều sâu
+            path, visited_nodes = solver.dfs(maze.grid, maze.start, maze.end)
+        else:
+            # Chạy Tìm kiếm theo chiều rộng
+            path, visited_nodes = solver.bfs(maze.grid, maze.start, maze.end)
+
+        # Khởi chạy cửa sổ Pygame để vẽ mê cung và animation
+        run_visualizer(maze.grid, visited_nodes, path, maze.start, maze.end, algo)
+
+    except Exception as e:
+        # Xử lý các lỗi nếu có (lỗi mạng, lỗi nhập liệu, v.v.)
+        print(f"\n[LỖI] Không thể chạy chương trình: {str(e)}")
+        input("\nNhấn Enter để thoát...")
 
 if __name__ == "__main__":
     main()

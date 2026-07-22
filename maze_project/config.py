@@ -1,16 +1,16 @@
 """Configuration settings for the maze solver project."""
 
-from pathlib import Path
+# Colors for the new dark theme
+BACKGROUND_COLOR = (30, 30, 30)   # Rất tối (gần đen)
+WALL_COLOR = (45, 45, 45)         # Xám rất đậm
+PATH_COLOR = (30, 30, 30)         # Trùng với nền
+LINE_COLOR = (60, 60, 60)         # Đường kẻ xám nhạt (như trong ảnh)
 
+START_COLOR = (150, 150, 150)
+END_COLOR = (100, 100, 100)
+VISITED_COLOR = (100, 100, 255, 100) # Màu xanh nhạt mờ cho animation
+SOLUTION_COLOR = (255, 255, 255)    # Màu trắng cho đường giải
 
-MAZE_FILE_PATH = str(Path(__file__).resolve().parent / "assets" / "maze.txt")
-CELL_SIZE = 24
-WALL_COLOR = (0, 0, 0)
-PATH_COLOR = (255, 255, 255)
-START_COLOR = (0, 200, 0)
-END_COLOR = (200, 0, 0)
-VISITED_COLOR = (240, 230, 140)
-SOLUTION_COLOR = (0, 128, 255)
-BACKGROUND_COLOR = (50, 50, 50)
-FPS = 30
-ANIMATION_DELAY_MS = 50
+FPS = 60
+ANIMATION_DELAY_MS = 10
+CELL_SIZE = 10

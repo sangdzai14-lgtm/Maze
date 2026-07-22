@@ -1,62 +1,25 @@
-"""Solver module for pathfinding algorithms.
-
-This module implements breadth-first search (BFS) to solve a maze. The
-solver works on a 2D grid where each cell is either a wall or an open
-path. The BFS function returns both the computed path and the visited
-node order for analysis or animation.
-
-Pseudo Code
------------
-1. Create a queue and add the start position.
-2. Mark the start position as visited.
-3. While the queue is not empty:
-4.     Pop the current cell from the queue.
-5.     If the current cell is the end, stop searching.
-6.     For each neighbor of the current cell:
-7.         If the neighbor is not visited and is not a wall:
-8.             Mark it visited, record its parent, and enqueue it.
-9. Reconstruct the path from end back to start using the parent map.
+"""
+Module Solver: Chứa các thuật toán tìm đường giải mê cung.
+Bao gồm BFS (Tìm kiếm theo chiều rộng) và DFS (Tìm kiếm theo chiều sâu).
 """
 
-from __future__ import annotations
+from __future__ import annotations # Hỗ trợ gợi ý kiểu dữ liệu (Type Hinting) cho các phiên bản Python cũ
+from collections import deque # Thư viện cung cấp cấu trúc hàng đợi (Queue) tốc độ cao cho BFS
+from typing import Deque, Dict, List, Tuple # Các kiểu dữ liệu gợi ý để code rõ ràng hơn
+from maze import Maze # Nạp lớp Maze để biết cấu trúc dữ liệu cần giải
 
-from collections import deque
-from typing import Deque, Dict, List, Tuple
-
-from maze import Maze
-
-
+# Định nghĩa các kiểu dữ liệu cho dễ quản lý
 MazeGrid = list[list[int | str]]
 Position = tuple[int, int]
-
 
 def reconstruct_path(
     parent: Dict[Position, Position],
     start: Position,
     end: Position,
 ) -> List[Position]:
-    """Reconstruct the path from end to start using parent pointers.
-
-    Args:
-        parent: A dictionary mapping each visited position to the position
-            from which it was discovered.
-        start: The starting coordinate as (row, column).
-        end: The ending coordinate as (row, column).
-
-    Returns:
-        A list of positions starting at `start` and ending at `end`.
-        If the end position is not reachable from the start, an empty list
-        is returned.
-
-    The parent dictionary is built during BFS so that each node knows the
-    position from which it was first reached. By following these pointers
-    backward from the end node to the start node, we can reconstruct the
-    shortest path found by BFS.
-
-    Example:
-        >>> parent = {(1, 1): (0, 1), (1, 2): (1, 1)}
-        >>> reconstruct_path(parent, (0, 1), (1, 2))
-        [(0, 1), (1, 1), (1, 2)]
+    """
+    Hàm truy vết ngược để tìm đường đi từ điểm Kết thúc về điểm Bắt đầu.
+    Sử dụng bảng 'parent' lưu trữ nguồn gốc của mỗi ô được duyệt qua.
     """
     if end == start:
         return [start]
@@ -67,37 +30,59 @@ def reconstruct_path(
     path: List[Position] = [end]
     current = end
 
+    # Duyệt ngược từ điểm kết thúc về điểm bắt đầu qua các nút cha
     while current != start:
-        # IMPORTANT: If a parent is missing, the path cannot be reconstructed.
         if current not in parent:
             return []
-
         current = parent[current]
         path.append(current)
 
+    # Đảo ngược danh sách để có đường đi từ Start -> End
     path.reverse()
     return path
 
 
 class Solver:
-    """Encapsulate maze-solving logic."""
+    """Lớp chứa logic giải mê cung."""
 
     def __init__(self, maze: Maze) -> None:
-        """Initialize the solver with a maze instance."""
+        """Khởi tạo Solver với dữ liệu của mê cung."""
         self.maze = maze
 
-    def find_path(self) -> List[Position]:
-        """Find a path from the maze start to the end.
-
-        This method calls the BFS implementation and returns only the
-        computed path. The BFS algorithm internally tracks visited nodes
-        and parent pointers.
+    def dfs(
+        self,
+        maze: MazeGrid,
+        start: Position,
+        end: Position,
+    ) -> tuple[List[Position], List[Position]]:
         """
-        if self.maze.start is None or self.maze.end is None:
-            return []
+        Thuật toán Tìm kiếm theo chiều sâu (DFS).
+        Sử dụng cấu trúc Stack (LIFO) - ô nào vào sau cùng sẽ được lấy ra trước.
+        DFS thường đi sâu nhất có thể trước khi quay lui, không đảm bảo đường đi ngắn nhất.
+        """
+        stack: List[Position] = [start] # Ngăn xếp chứa các ô chuẩn bị duyệt
+        visited: set[Position] = {start} # Tập hợp các ô đã ghé thăm
+        visited_nodes: List[Position] = [] # Thứ tự các ô được duyệt để làm animation
+        parent: Dict[Position, Position] = {} # Lưu vết đường đi
 
-        path, _ = self.bfs(self.maze.grid, self.maze.start, self.maze.end)
-        return path
+        while stack:
+            current = stack.pop() # Lấy ô mới nhất ra khỏi stack
+            visited_nodes.append(current)
+
+            # Nếu đã tới đích thì dừng
+            if current == end:
+                break
+
+            # Duyệt các ô hàng xóm (trên, dưới, trái, phải)
+            for neighbor in self._get_neighbors(current, maze):
+                if neighbor not in visited:
+                    visited.add(neighbor)
+                    parent[neighbor] = current
+                    stack.append(neighbor) # Thêm hàng xóm vào stack để duyệt tiếp
+
+        # Tái tạo đường đi từ bảng parent
+        path = reconstruct_path(parent, start, end)
+        return path, visited_nodes
 
     def bfs(
         self,
@@ -105,37 +90,20 @@ class Solver:
         start: Position,
         end: Position,
     ) -> tuple[List[Position], List[Position]]:
-        """Perform breadth-first search on a 2D maze.
-
-        Args:
-            maze: A 2D grid where 0 or "0" means open path and 1 or "1"
-                means a wall.
-            start: The starting coordinate as (row, column).
-            end: The ending coordinate as (row, column).
-
-        Returns:
-            A tuple containing:
-            - path: Ordered list of positions from start to end.
-            - visited_nodes: List of positions visited in BFS order.
-
-        The BFS algorithm uses a queue to explore nodes layer by layer.
-        It tracks visited positions in a set to avoid revisiting them.
-        The parent mapping stores how each node was reached so the final
-        path can be reconstructed from end to start.
         """
-        queue: Deque[Position] = deque()
-        queue.append(start)
-
+        Thuật toán Tìm kiếm theo chiều rộng (BFS).
+        Sử dụng cấu trúc Queue (FIFO) - ô nào vào trước sẽ được lấy ra trước.
+        BFS đảm bảo tìm thấy đường đi ngắn nhất trong mê cung không có trọng số.
+        """
+        queue: Deque[Position] = deque([start]) # Hàng đợi chứa các ô chuẩn bị duyệt
         visited: set[Position] = {start}
         visited_nodes: List[Position] = []
         parent: Dict[Position, Position] = {}
 
-        # IMPORTANT: Explore nodes in FIFO order to guarantee shortest path.
         while queue:
-            current = queue.popleft()
+            current = queue.popleft() # Lấy ô cũ nhất ra khỏi hàng đợi
             visited_nodes.append(current)
 
-            # IMPORTANT: Stop early when the end is reached.
             if current == end:
                 break
 
@@ -145,7 +113,7 @@ class Solver:
 
                 visited.add(neighbor)
                 parent[neighbor] = current
-                queue.append(neighbor)
+                queue.append(neighbor) # Thêm hàng xóm vào hàng đợi
 
         path = reconstruct_path(parent, start, end)
         return path, visited_nodes
@@ -155,18 +123,21 @@ class Solver:
         position: Position,
         maze: MazeGrid,
     ) -> List[Position]:
-        """Return valid neighbor positions for a maze cell."""
+        """Lấy danh sách các ô hàng xóm hợp lệ (không phải tường và nằm trong biên)."""
         row, col = position
         neighbors: List[Position] = []
+        # Các bước di chuyển: Lên, Xuống, Trái, Phải
         candidate_steps = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
         for d_row, d_col in candidate_steps:
             next_row = row + d_row
             next_col = col + d_col
 
+            # Kiểm tra xem ô tiếp theo có nằm trong mê cung không
             if not self._is_inside_maze(next_row, next_col, maze):
                 continue
 
+            # Kiểm tra xem ô tiếp theo có phải là đường đi (0) không
             if not self._is_walkable(maze[next_row][next_col]):
                 continue
 
@@ -174,16 +145,10 @@ class Solver:
 
         return neighbors
 
-    def _is_inside_maze(
-        self,
-        row: int,
-        col: int,
-        maze: MazeGrid,
-    ) -> bool:
-        """Check whether a coordinate is inside the maze bounds."""
+    def _is_inside_maze(self, row: int, col: int, maze: MazeGrid) -> bool:
+        """Kiểm tra tọa độ có nằm trong giới hạn của lưới không."""
         return 0 <= row < len(maze) and 0 <= col < len(maze[0])
 
     def _is_walkable(self, value: int | str) -> bool:
-        """Return True if a maze cell is open for traversal."""
+        """Kiểm tra xem ô đó có thể đi qua được không (khác 1)."""
         return str(value) != "1"
-
