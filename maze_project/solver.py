@@ -4,6 +4,7 @@ Bao gồm BFS (Tìm kiếm theo chiều rộng) và DFS (Tìm kiếm theo chiề
 """
 
 from __future__ import annotations # Hỗ trợ gợi ý kiểu dữ liệu (Type Hinting) cho các phiên bản Python cũ
+import heapq # Thư viện hàng đợi ưu tiên cho thuật toán A*
 from collections import deque # Thư viện cung cấp cấu trúc hàng đợi (Queue) tốc độ cao cho BFS
 from typing import Deque, Dict, List, Tuple # Các kiểu dữ liệu gợi ý để code rõ ràng hơn
 from maze import Maze # Nạp lớp Maze để biết cấu trúc dữ liệu cần giải
@@ -81,6 +82,49 @@ class Solver:
                     stack.append(neighbor) # Thêm hàng xóm vào stack để duyệt tiếp
 
         # Tái tạo đường đi từ bảng parent
+        path = reconstruct_path(parent, start, end)
+        return path, visited_nodes
+
+    def astar(
+        self,
+        maze: MazeGrid,
+        start: Position,
+        end: Position,
+    ) -> tuple[List[Position], List[Position]]:
+        """
+        Thuật toán A* (A-star).
+        Sử dụng hàm ước lượng (Heuristic) để ưu tiên duyệt các ô có khả năng gần đích hơn.
+        Đây là thuật toán tìm đường thông minh và tối ưu nhất.
+        """
+        def heuristic(a: Position, b: Position) -> int:
+            # Sử dụng khoảng cách Manhattan làm hàm ước lượng
+            return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+        # Hàng đợi ưu tiên lưu trữ (priority, position)
+        open_list: List[tuple[int, Position]] = [(0, start)]
+        visited_nodes: List[Position] = []
+        parent: Dict[Position, Position] = {}
+        g_score: Dict[Position, int] = {start: 0}
+
+        while open_list:
+            _, current = heapq.heappop(open_list)
+
+            if current in visited_nodes:
+                continue
+
+            visited_nodes.append(current)
+
+            if current == end:
+                break
+
+            for neighbor in self._get_neighbors(current, maze):
+                tentative_g_score = g_score[current] + 1
+                if neighbor not in g_score or tentative_g_score < g_score[neighbor]:
+                    g_score[neighbor] = tentative_g_score
+                    f_score = tentative_g_score + heuristic(neighbor, end)
+                    parent[neighbor] = current
+                    heapq.heappush(open_list, (f_score, neighbor))
+
         path = reconstruct_path(parent, start, end)
         return path, visited_nodes
 

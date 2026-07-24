@@ -1,6 +1,3 @@
-"""
-Module Visualizer: Them hieu ung Pop-up khi chien thang.
-"""
 
 from __future__ import annotations
 import pygame

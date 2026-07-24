@@ -29,8 +29,8 @@ def main() -> None:
             width, height = int(width_str), int(height_str)
 
         # Lựa chọn thuật toán tìm đường
-        algo = input("Chọn thuật toán (BFS hoặc DFS) [Mặc định: BFS]: ").strip().upper()
-        if algo not in ["BFS", "DFS"]:
+        algo = input("Chọn thuật toán (BFS, DFS hoặc ASTAR) [Mặc định: BFS]: ").strip().upper()
+        if algo not in ["BFS", "DFS", "ASTAR"]:
             algo = "BFS"
 
         print(f"\nĐang tải mê cung {width}x{height} từ API...")
@@ -56,6 +56,9 @@ def main() -> None:
         if algo == "DFS":
             # Chạy Tìm kiếm theo chiều sâu
             path, visited_nodes = solver.dfs(maze.grid, maze.start, maze.end)
+        elif algo == "ASTAR":
+            # Chạy Tìm kiếm A*
+            path, visited_nodes = solver.astar(maze.grid, maze.start, maze.end)
         else:
             # Chạy Tìm kiếm theo chiều rộng
             path, visited_nodes = solver.bfs(maze.grid, maze.start, maze.end)
